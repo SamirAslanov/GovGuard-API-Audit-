@@ -483,7 +483,9 @@
                 fix: 'Define 429 response & gateway rate-limit policy.'
               });
             }
-            const props = (resps['200'] && resps['200'].schema && resps['200'].schema.properties) ? Object.keys(resps['200'].schema.properties) : [];
+            const resp200 = resps['200'] || {};
+            const schema200 = resp200.schema || (resp200.content && resp200.content['application/json'] && resp200.content['application/json'].schema) || {};
+            const props = schema200.properties ? Object.keys(schema200.properties) : [];
             const exposedPii = props.filter((p) => PII_KEYS.includes(p.toLowerCase()));
             if (exposedPii.length > 0) {
               findings.push({
@@ -491,6 +493,14 @@
                 title: `Unmasked PII fields in ${pathKey}: ${exposedPii.join(', ')}`,
                 detail: `Sensitive citizen fields returned directly in response schema.`,
                 fix: 'Mask/tokenize PII or return minimal boolean/token claim.'
+              });
+            }
+            if (schema200.type === 'array' && schema200.maxItems === undefined) {
+              findings.push({
+                severity: 'warning', owasp: 'API4: Unrestricted Resource Consumption',
+                title: `Unbounded array response without maxItems on ${method.toUpperCase()} ${pathKey}`,
+                detail: `Array response has no maxItems / pagination cap.`,
+                fix: 'Add pagination parameters and maxItems limit (e.g. 100).'
               });
             }
           });
@@ -542,14 +552,20 @@
             if (!op.security || op.security.length === 0) op.security = [{ MyGovOAuth2: [] }];
             op.responses = op.responses || {};
             op.responses['429'] = { description: 'Gateway Rate Limit Enforced' };
-            if (op.responses['200'] && op.responses['200'].schema && op.responses['200'].schema.properties) {
-              const props = op.responses['200'].schema.properties;
-              PII_KEYS.forEach((k) => {
-                if (props[k]) {
-                  delete props[k];
-                  props[k + '_masked_token'] = { type: 'string' };
-                }
-              });
+            if (op.responses['200']) {
+              const r200 = op.responses['200'];
+              const sch = r200.schema || (r200.content && r200.content['application/json'] && r200.content['application/json'].schema);
+              if (sch && sch.properties) {
+                PII_KEYS.forEach((k) => {
+                  if (sch.properties[k]) {
+                    delete sch.properties[k];
+                    sch.properties[k + '_masked_token'] = { type: 'string' };
+                  }
+                });
+              }
+              if (sch && sch.type === 'array' && sch.maxItems === undefined) {
+                sch.maxItems = 100;
+              }
             }
           });
         });
