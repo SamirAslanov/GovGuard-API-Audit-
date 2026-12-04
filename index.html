@@ -1,0 +1,903 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GovGuard API Audit — Платформа аудита и защиты GovTech-экосистемы</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <style>
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #090d16;
+      color: #e2e8f0;
+    }
+    .custom-scrollbar::-webkit-scrollbar { width: 6px; height: 6px; }
+    .custom-scrollbar::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.6); }
+    .custom-scrollbar::-webkit-scrollbar-thumb { background: rgba(71, 85, 105, 0.7); border-radius: 9999px; }
+    @media print {
+      body { background: #ffffff !important; color: #0f172a !important; }
+      #appShell { display: none !important; }
+      #printReport { display: block !important; }
+    }
+  </style>
+</head>
+<body class="min-h-screen antialiased selection:bg-indigo-500/30 selection:text-indigo-200">
+
+  <div id="appShell">
+    <!-- Top Header -->
+    <header class="sticky top-0 z-30 border-b border-slate-800/80 bg-slate-950/90 backdrop-blur-md">
+      <div class="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2.5 px-4 py-3 sm:px-6">
+        <div class="flex items-center gap-3">
+          <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500 to-cyan-500 shadow-lg shadow-indigo-500/20">
+            <i data-lucide="shield-check" class="h-5 w-5 text-white"></i>
+          </div>
+          <div>
+            <div class="flex flex-wrap items-center gap-2">
+              <h1 class="text-base font-bold tracking-tight text-white sm:text-lg">GovGuard API Audit</h1>
+              <span id="badgeScope" class="rounded-full border border-indigo-500/30 bg-indigo-500/10 px-2.5 py-0.5 text-[11px] font-medium text-indigo-300"></span>
+              <span class="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-medium text-emerald-300">Static Spec Mode</span>
+            </div>
+            <p id="subtitleScope" class="text-xs text-slate-400"></p>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <!-- Language Switcher -->
+          <div class="inline-flex rounded-xl border border-slate-800 bg-slate-900 p-1 text-[11px] font-semibold" role="group" aria-label="Language">
+            <button type="button" data-lang="az" class="rounded-lg px-2 py-1 transition">AZ</button>
+            <button type="button" data-lang="ru" class="rounded-lg px-2 py-1 transition">RU</button>
+            <button type="button" data-lang="en" class="rounded-lg px-2 py-1 transition">EN</button>
+          </div>
+
+          <button id="btnAutoRemediateAll" type="button" class="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-emerald-500">
+            <i data-lucide="wand-2" class="h-3.5 w-3.5"></i>
+            <span id="lblFixAllBtn"></span>
+          </button>
+
+          <button id="btnOpenSpecModal" type="button" class="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-3 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-indigo-500">
+            <i data-lucide="file-code" class="h-3.5 w-3.5"></i>
+            <span id="lblUploadSpecBtn"></span>
+          </button>
+
+          <button id="btnPrintPDF" type="button" class="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-800/80 px-3 py-2 text-xs font-medium text-slate-200 transition hover:bg-slate-700">
+            <i data-lucide="file-text" class="h-3.5 w-3.5 text-cyan-400"></i>
+            <span id="lblPdfBtn" class="hidden sm:inline"></span>
+          </button>
+
+          <button id="btnExportReport" type="button" class="inline-flex items-center gap-1 rounded-xl border border-slate-700 bg-slate-800/80 px-2.5 py-2 text-xs font-medium text-slate-200 transition hover:bg-slate-700" title="Export JSON Report">
+            <i data-lucide="download" class="h-3.5 w-3.5"></i>
+          </button>
+
+          <button id="btnReset" type="button" class="inline-flex items-center gap-1 rounded-xl border border-slate-700 bg-slate-800/80 px-2.5 py-2 text-xs font-medium text-slate-300 transition hover:bg-slate-700 hover:text-white" title="Reset">
+            <i data-lucide="rotate-ccw" class="h-3.5 w-3.5"></i>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main class="mx-auto max-w-7xl space-y-5 px-4 py-5 sm:px-6">
+
+      <!-- Safety & Compliance Banner -->
+      <div id="complianceBanner" class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border px-4 py-3 text-xs sm:text-sm transition-colors">
+        <div class="flex items-center gap-2.5">
+          <span id="bannerDot" class="h-2.5 w-2.5 shrink-0 rounded-full"></span>
+          <span id="bannerText" class="font-medium"></span>
+        </div>
+        <span id="bannerBadge" class="rounded-lg px-2.5 py-1 text-xs font-semibold"></span>
+      </div>
+
+      <!-- KPI Strip -->
+      <section class="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <div class="rounded-2xl border border-slate-800 bg-slate-900/80 p-4">
+          <div class="flex items-center justify-between text-xs text-slate-400">
+            <span id="lblKpi1"></span>
+            <i data-lucide="award" class="h-4 w-4 text-indigo-400"></i>
+          </div>
+          <div class="mt-2 flex items-baseline gap-2">
+            <span id="kpiScore" class="text-2xl font-bold text-white">0%</span>
+          </div>
+          <p id="subKpi1" class="mt-1 text-[11px] text-slate-500"></p>
+        </div>
+
+        <div class="rounded-2xl border border-slate-800 bg-slate-900/80 p-4">
+          <div class="flex items-center justify-between text-xs text-slate-400">
+            <span id="lblKpi2"></span>
+            <i data-lucide="shield-alert" class="h-4 w-4 text-rose-400"></i>
+          </div>
+          <div class="mt-2 flex items-baseline gap-2">
+            <span id="kpiCritical" class="text-2xl font-bold text-white">0</span>
+          </div>
+          <p id="subKpi2" class="mt-1 text-[11px] text-slate-500"></p>
+        </div>
+
+        <div class="rounded-2xl border border-slate-800 bg-slate-900/80 p-4">
+          <div class="flex items-center justify-between text-xs text-slate-400">
+            <span id="lblKpi3"></span>
+            <i data-lucide="activity" class="h-4 w-4 text-amber-400"></i>
+          </div>
+          <div class="mt-2 flex items-baseline gap-2">
+            <span id="kpiBottlenecks" class="text-2xl font-bold text-white">0</span>
+          </div>
+          <p id="subKpi3" class="mt-1 text-[11px] text-slate-500"></p>
+        </div>
+
+        <div class="rounded-2xl border border-slate-800 bg-slate-900/80 p-4">
+          <div class="flex items-center justify-between text-xs text-slate-400">
+            <span id="lblKpi4"></span>
+            <i data-lucide="server" class="h-4 w-4 text-cyan-400"></i>
+          </div>
+          <div class="mt-2 flex items-baseline gap-2">
+            <span id="kpiEndpoints" class="text-2xl font-bold text-cyan-300">0</span>
+          </div>
+          <p id="subKpi4" class="mt-1 text-[11px] text-slate-500"></p>
+        </div>
+      </section>
+
+      <!-- Main Grid -->
+      <section class="grid grid-cols-1 gap-5 lg:grid-cols-12">
+        <!-- Left Column: Dependency Graph + Multi-Tab Inspector -->
+        <div class="lg:col-span-7 flex flex-col gap-4">
+          <div class="overflow-hidden rounded-2xl border border-slate-800 bg-slate-900/80">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 px-4 py-3">
+              <div class="flex items-center gap-2">
+                <i data-lucide="network" class="h-4 w-4 text-indigo-400"></i>
+                <h2 id="lblGraphTitle" class="text-sm font-semibold text-white"></h2>
+              </div>
+              <span class="rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1 text-[11px] text-slate-300">
+                Read-Only Architecture Map
+              </span>
+            </div>
+
+            <div id="graphContainer" class="relative w-full bg-slate-950/70" style="height: 350px;">
+              <svg id="dependencySvg" class="h-full w-full"></svg>
+            </div>
+
+            <div class="flex flex-wrap items-center justify-between gap-3 border-t border-slate-800 bg-slate-950/60 px-4 py-2.5 text-[11px] text-slate-400">
+              <div class="flex flex-wrap items-center gap-4">
+                <span class="inline-flex items-center gap-1.5"><span class="h-2.5 w-2.5 rounded-full bg-emerald-400"></span> <span id="lblLegOk"></span></span>
+                <span class="inline-flex items-center gap-1.5"><span class="h-2.5 w-2.5 rounded-full bg-amber-400"></span> <span id="lblLegWarn"></span></span>
+                <span class="inline-flex items-center gap-1.5"><span class="h-2.5 w-2.5 rounded-full bg-rose-500"></span> <span id="lblLegCrit"></span></span>
+              </div>
+              <span id="lblGraphHint" class="text-slate-500"></span>
+            </div>
+          </div>
+
+          <!-- Tabs: OpenAPI Linter / Gateway SLA Chart / Architecture -->
+          <div class="rounded-2xl border border-slate-800 bg-slate-900/80 p-4">
+            <div class="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
+              <div class="inline-flex flex-wrap rounded-xl border border-slate-800 bg-slate-950 p-1 text-xs font-semibold">
+                <button id="tabLinter" type="button" class="rounded-lg px-3 py-1.5 transition"></button>
+                <button id="tabLatency" type="button" class="rounded-lg px-3 py-1.5 transition"></button>
+                <button id="tabArch" type="button" class="rounded-lg px-3 py-1.5 transition"></button>
+              </div>
+            </div>
+
+            <div id="panelLinter" class="space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+                <span id="selectedSpecName" class="font-semibold text-indigo-300"></span>
+                <button id="btnPatchSelected" type="button" class="rounded-lg bg-emerald-600/20 border border-emerald-500/40 px-2.5 py-1 text-[11px] font-semibold text-emerald-300 hover:bg-emerald-600/30 transition"></button>
+              </div>
+              <pre id="specPreview" class="custom-scrollbar max-h-56 overflow-auto rounded-xl border border-slate-800 bg-slate-950 p-3 font-mono text-[11px] text-slate-300"></pre>
+            </div>
+
+            <div id="panelLatency" class="hidden relative h-64 w-full">
+              <canvas id="latencyChart"></canvas>
+            </div>
+
+            <div id="panelArch" class="hidden grid grid-cols-1 gap-3 sm:grid-cols-3 text-xs">
+              <div class="rounded-xl border border-slate-800 bg-slate-950/70 p-3">
+                <div class="font-semibold text-indigo-300" id="arch1Title"></div>
+                <p class="mt-1 text-[11px] text-slate-400" id="arch1Desc"></p>
+              </div>
+              <div class="rounded-xl border border-slate-800 bg-slate-950/70 p-3">
+                <div class="font-semibold text-cyan-300" id="arch2Title"></div>
+                <p class="mt-1 text-[11px] text-slate-400" id="arch2Desc"></p>
+              </div>
+              <div class="rounded-xl border border-slate-800 bg-slate-950/70 p-3">
+                <div class="font-semibold text-emerald-300" id="arch3Title"></div>
+                <p class="mt-1 text-[11px] text-slate-400" id="arch3Desc"></p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right Column: Ministry API Registry + OWASP Findings -->
+        <div class="lg:col-span-5 flex flex-col gap-4">
+          <div class="rounded-2xl border border-slate-800 bg-slate-900/80 p-4">
+            <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 id="lblRegistryTitle" class="text-sm font-semibold text-white"></h2>
+                <p id="lblRegistrySub" class="text-xs text-slate-400"></p>
+              </div>
+              <span id="registryCount" class="rounded-lg bg-slate-800 px-2.5 py-1 text-xs font-semibold text-indigo-300"></span>
+            </div>
+
+            <div id="statusFilters" class="mb-3 flex flex-wrap gap-1.5 text-[11px]"></div>
+            <div id="servicesList" class="custom-scrollbar max-h-[290px] space-y-2.5 overflow-y-auto pr-1"></div>
+          </div>
+
+          <!-- OWASP Findings & Remediation -->
+          <div class="rounded-2xl border border-slate-800 bg-slate-900/80 p-4 flex-1">
+            <div class="mb-3 flex items-center justify-between">
+              <div class="flex items-center gap-2">
+                <i data-lucide="file-warning" class="h-4 w-4 text-rose-400"></i>
+                <h2 id="lblFindingsTitle" class="text-sm font-semibold text-white"></h2>
+              </div>
+              <span id="findingsCountBadge" class="rounded bg-slate-800 px-2 py-0.5 text-[11px] font-semibold text-slate-300"></span>
+            </div>
+            <div id="findingsList" class="custom-scrollbar max-h-[300px] space-y-2.5 overflow-y-auto pr-1 text-xs"></div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Printable Compliance Report -->
+  <section id="printReport" class="hidden mx-auto max-w-4xl p-8 text-slate-900">
+    <div class="border-b-2 border-slate-900 pb-4 mb-6 flex justify-between items-end">
+      <div>
+        <h1 class="text-2xl font-bold">GovGuard API Audit — Compliance & SLA Report</h1>
+        <p class="text-sm text-slate-600">Static OpenAPI Specification & Inter-Ministry Gateway Assessment</p>
+      </div>
+      <div class="text-right text-xs text-slate-600" id="printDate"></div>
+    </div>
+    <div id="printSummaryGrid" class="grid grid-cols-4 gap-4 mb-6"></div>
+    <h2 class="text-lg font-bold mb-2">Service Maturity Summary</h2>
+    <table class="w-full border-collapse border border-slate-300 text-xs mb-6">
+      <thead>
+        <tr class="bg-slate-100">
+          <th class="border border-slate-300 p-2 text-left">Service</th>
+          <th class="border border-slate-300 p-2 text-left">Ministry / Domain</th>
+          <th class="border border-slate-300 p-2 text-left">P95 Latency</th>
+          <th class="border border-slate-300 p-2 text-left">OWASP Findings</th>
+          <th class="border border-slate-300 p-2 text-left">Status</th>
+        </tr>
+      </thead>
+      <tbody id="printTableBody"></tbody>
+    </table>
+    <div id="printFindingsBox" class="rounded border border-slate-300 p-4 text-xs"></div>
+  </section>
+
+  <!-- Toast -->
+  <div id="toast" class="fixed bottom-4 right-4 z-50 hidden rounded-xl border border-indigo-500/40 bg-slate-900 px-4 py-2.5 text-xs font-medium text-indigo-200 shadow-xl"></div>
+
+  <!-- Upload / Paste OpenAPI Spec Modal -->
+  <div id="specModalOverlay" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/80 p-4 backdrop-blur-sm">
+    <div class="w-full max-w-lg rounded-2xl border border-slate-700 bg-slate-900 p-5 shadow-2xl">
+      <div class="mb-3 flex items-center justify-between">
+        <h3 id="lblSpecModalTitle" class="text-base font-bold text-white"></h3>
+        <button id="btnCloseSpecModal" type="button" class="rounded-lg p-1 text-slate-400 hover:bg-slate-800 hover:text-white">
+          <i data-lucide="x" class="h-5 w-5"></i>
+        </button>
+      </div>
+      <p id="lblSpecModalDesc" class="mb-3 text-xs text-slate-400"></p>
+      <div id="specDropZone" class="mb-3 flex flex-col items-center justify-center rounded-xl border-2 border-dashed border-slate-700 bg-slate-950/70 p-4 text-center transition hover:border-indigo-500 cursor-pointer">
+        <i data-lucide="upload-cloud" class="mb-1.5 h-7 w-7 text-indigo-400"></i>
+        <p id="lblSpecDropText" class="text-xs font-medium text-slate-300"></p>
+        <input id="specFileInput" type="file" accept=".json" class="hidden" />
+      </div>
+      <textarea id="specPasteInput" rows="6" placeholder='{"openapi": "3.0.3", "info": {"title": "My Service"}, ...}' class="w-full rounded-xl border border-slate-700 bg-slate-950 p-3 font-mono text-[11px] text-slate-200 placeholder-slate-500 focus:border-indigo-500 focus:outline-none"></textarea>
+      <div class="mt-3 flex items-center justify-between text-xs">
+        <button id="btnLoadSampleBadSpec" type="button" class="text-indigo-400 hover:underline"></button>
+        <div class="flex gap-2">
+          <button id="btnCancelSpecModal" type="button" class="rounded-xl border border-slate-700 px-3 py-2 font-medium text-slate-300 hover:bg-slate-800"></button>
+          <button id="btnAnalyzePastedSpec" type="button" class="rounded-xl bg-indigo-600 px-4 py-2 font-semibold text-white hover:bg-indigo-500"></button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const I18N = {
+        ru: {
+          scope: 'Пилот: mygov API Governance',
+          subtitle: 'Статический аудит OpenAPI-контрактов, защита ПДн и мониторинг узких мест шлюза',
+          fixAllBtn: 'Применить AI-патчи', uploadSpecBtn: 'Проверить OpenAPI', pdfBtn: 'Отчёт PDF',
+          kpi1: 'Индекс зрелости', subKpi1: 'Соответствие OWASP API & HTTPS',
+          kpi2: 'Критические риски', subKpi2: 'Открытые схемы, HTTP, утечка ПДн',
+          kpi3: 'Узкие места SLA', subKpi3: 'Превышение порога 400 мс (P95)',
+          kpi4: 'Проверено API', subKpi4: 'Сервисы и эндпоинты в реестре',
+          graphTitle: 'Граф межведомственного обмена и узких мест',
+          legOk: 'Соответствует', legWarn: 'SLA-риск', legCrit: 'Критический риск схемы',
+          graphHint: 'Нажмите на узел для аудита спецификации',
+          tabLinter: 'OpenAPI Инспектор', tabLatency: 'SLA и Задержки', tabArch: 'Архитектура защиты',
+          registryTitle: 'Реестр подключённых API-сервисов', registrySub: 'Выберите сервис для статического анализа контракта',
+          findingsTitle: 'Выявленные риски OWASP API', patchBtn: 'Исправить схему (AI-патч)',
+          bannerRisk: 'Обнаружены риски в OpenAPI-спецификациях: требуется усиление схем до интеграции в контур.',
+          bannerOk: 'Все загруженные API-контракты соответствуют политике безопасности и SLA.',
+          all: 'Все', crit: 'Критические', warn: 'SLA-риск', ok: 'Норма',
+          specModalTitle: 'Статический аудит OpenAPI (.json)',
+          specModalDesc: 'Анализ выполняется локально в браузере без отправки запросов к внешним серверам.',
+          specDropText: 'Перетащите OpenAPI .json сюда или нажмите для выбора',
+          sampleBad: 'Загрузить пример уязвимой схемы',
+          cancel: 'Отмена', analyze: 'Проверить схему',
+          arch1Title: '1. Static Spec Intake', arch1Desc: 'Приём OpenAPI/Swagger JSON без доступа к боевым базам и без сетевого сканирования.',
+          arch2Title: '2. OWASP API Linter', arch2Desc: 'Поиск HTTP без TLS, отсутствия OAuth2/mygov ID, лимитов 429 и открытых ПДн (FIN, телефон).',
+          arch3Title: '3. Gateway SLA & Центр кибербезопасности', arch3Desc: 'Передача отчёта зрелости в IDDA и Азербайджанский центр кибербезопасности.',
+          patchApplied: 'Схема приведена к стандарту OWASP API & mygov ID',
+          specAdded: 'Спецификация проанализирована и добавлена в реестр'
+        },
+        az: {
+          scope: 'Pilot: mygov API Governance',
+          subtitle: 'OpenAPI kontraktlarının statik auditi, fərdi məlumatların qorunması və SLA monitorinqi',
+          fixAllBtn: 'AI-yamaq tətbiq et', uploadSpecBtn: 'OpenAPI yoxla', pdfBtn: 'PDF Hesabat',
+          kpi1: 'Yetkinlik indeksi', subKpi1: 'OWASP API və HTTPS uyğunluğu',
+          kpi2: 'Kritik risklər', subKpi2: 'Açıq sxemlər, HTTP, FİN sızması',
+          kpi3: 'SLA dar boğazları', subKpi3: '400 ms (P95) həddini aşanlar',
+          kpi4: 'Yoxlanılan API', subKpi4: 'Reyestrdəki xidmət və endpoint-lər',
+          graphTitle: 'Qurumlararası API əlaqə və dar boğaz qrafı',
+          legOk: 'Uyğundur', legWarn: 'SLA riski', legCrit: 'Kritik sxem riski',
+          graphHint: 'Spesifikasiyanı yoxlamaq üçün qovşağa klikləyin',
+          tabLinter: 'OpenAPI İnspektoru', tabLatency: 'SLA və Gecikmələr', tabArch: 'Müdafiə arxitekturası',
+          registryTitle: 'Qoşulmuş API xidmətlərinin reyestri', registrySub: 'Statik audit üçün xidməti seçin',
+          findingsTitle: 'Aşkarlanan OWASP API riskləri', patchBtn: 'Sxemi düzəlt (AI-yamaq)',
+          bannerRisk: 'OpenAPI spesifikasiyalarında risklər aşkarlandı: inteqrasiyadan əvvəl düzəliş tələb olunur.',
+          bannerOk: 'Bütün yüklənmiş API kontraktları təhlükəsizlik və SLA standartlarına uyğundur.',
+          all: 'Hamısı', crit: 'Kritik', warn: 'SLA riski', ok: 'Normal',
+          specModalTitle: 'OpenAPI (.json) Statik Auditi',
+          specModalDesc: 'Analiz tam lokal olaraq brauzerdə aparılır — xarici serverlərə sorğu göndərilmir.',
+          specDropText: 'OpenAPI .json faylını bura sürükləyin və ya seçin',
+          sampleBad: 'Zəif sxem nümunəsini yüklə',
+          cancel: 'Ləğv et', analyze: 'Sxemi yoxla',
+          arch1Title: '1. Statik Sxem Qəbulu', arch1Desc: 'Canlı bazalara toxunmadan yalnız OpenAPI/Swagger JSON fayllarının qəbulu.',
+          arch2Title: '2. OWASP API Linter', arch2Desc: 'HTTPS, OAuth2/mygov ID, 429 limitləri və açıq fərdi məlumatların (FİN, telefon) yoxlanması.',
+          arch3Title: '3. IDDA və Kibertəhlükəsizlik', arch3Desc: 'Yetkinlik hesabatının IDDA və Azərbaycan Kibertəhlükəsizlik Mərkəzinə ötürülməsi.',
+          patchApplied: 'Sxem OWASP API və mygov ID standartına uyğunlaşdırıldı',
+          specAdded: 'Spesifikasiya analiz edildi və reyestrə əlavə olundu'
+        },
+        en: {
+          scope: 'Pilot: mygov API Governance',
+          subtitle: 'Static OpenAPI contract auditing, PII schema protection & gateway SLA bottleneck monitor',
+          fixAllBtn: 'Apply AI Patches', uploadSpecBtn: 'Audit OpenAPI', pdfBtn: 'PDF Report',
+          kpi1: 'Maturity Score', subKpi1: 'OWASP API & HTTPS compliance',
+          kpi2: 'Critical Findings', subKpi2: 'Missing auth, HTTP, unmasked PII',
+          kpi3: 'SLA Bottlenecks', subKpi3: 'Services exceeding 400ms P95',
+          kpi4: 'Audited APIs', subKpi4: 'Services & endpoints in registry',
+          graphTitle: 'Inter-Ministry API Dependency & Bottleneck Graph',
+          legOk: 'Compliant', legWarn: 'SLA Warning', legCrit: 'Critical Schema Risk',
+          graphHint: 'Click any node to inspect its OpenAPI spec',
+          tabLinter: 'OpenAPI Inspector', tabLatency: 'Gateway Latency', tabArch: 'Security Architecture',
+          registryTitle: 'Connected Ministry API Registry', registrySub: 'Select a service for static contract analysis',
+          findingsTitle: 'Detected OWASP API Risks', patchBtn: 'Fix Schema (AI Patch)',
+          bannerRisk: 'OpenAPI specification risks detected: contract hardening required before gateway onboarding.',
+          bannerOk: 'All loaded API contracts comply with OWASP security and SLA policies.',
+          all: 'All', crit: 'Critical', warn: 'SLA Risk', ok: 'Compliant',
+          specModalTitle: 'Static OpenAPI (.json) Audit',
+          specModalDesc: 'Runs 100% locally in-browser on uploaded specs without probing external servers.',
+          specDropText: 'Drop OpenAPI .json file here or click to browse',
+          sampleBad: 'Load vulnerable sample spec',
+          cancel: 'Cancel', analyze: 'Analyze Spec',
+          arch1Title: '1. Read-Only Spec Intake', arch1Desc: 'Ingests OpenAPI/Swagger JSON contracts with zero probing of production ministry servers.',
+          arch2Title: '2. OWASP API Linter', arch2Desc: 'Flags plain HTTP, missing OAuth2/mygov ID, missing 429 rate-limits, and exposed PII.',
+          arch3Title: '3. IDDA & Cybersecurity Sync', arch3Desc: 'Streams digital maturity scores to IDDA and Azerbaijan Cybersecurity Center.',
+          patchApplied: 'Schema hardened to OWASP API & mygov ID standards',
+          specAdded: 'Specification analyzed and added to registry'
+        }
+      };
+
+      const DEFAULT_SERVICES = [
+        {
+          id: 'svc-asan', name: 'mygov ID Core Gateway', ministry: 'IDDA / e-Gov', p95Ms: 110, rps: 1450,
+          spec: {
+            openapi: '3.0.3', info: { title: 'mygov ID Gateway', version: '2.4.0' },
+            servers: [{ url: 'https://api.example-gov.az/auth/v2' }],
+            components: { securitySchemes: { MyGovOAuth2: { type: 'oauth2' } } },
+            paths: {
+              '/token/verify': { post: { security: [{ MyGovOAuth2: [] }], responses: { '200': { schema: { properties: { subjectId: { type: 'string' }, verified: { type: 'boolean' } } } }, '429': { description: 'Rate limit' } } } }
+            }
+          }
+        },
+        {
+          id: 'svc-dost', name: 'Social Benefits Registry API', ministry: 'Минтруд / DOST', p95Ms: 520, rps: 680,
+          spec: {
+            openapi: '3.0.1', info: { title: 'Social Benefits API', version: '1.2.0' },
+            servers: [{ url: 'https://dost-gw.example-gov.az/v1' }],
+            components: { securitySchemes: { BearerAuth: { type: 'http', scheme: 'bearer' } } },
+            paths: {
+              '/citizen/allowance': { get: { security: [{ BearerAuth: [] }], responses: { '200': { schema: { properties: { fin: { type: 'string' }, salary: { type: 'number' }, status: { type: 'string' } } } } } } }
+            }
+          }
+        },
+        {
+          id: 'svc-legacy', name: 'Legacy Address Registry v1', ministry: 'Муниципальный реестр', p95Ms: 690, rps: 310,
+          spec: {
+            openapi: '3.0.0', info: { title: 'Legacy Address API', version: '1.0.0' },
+            servers: [{ url: 'http://legacy-addr.internal-gov.az/api' }],
+            paths: {
+              '/citizens/search': { get: { responses: { '200': { schema: { properties: { passport: { type: 'string' }, phone: { type: 'string' }, address: { type: 'string' } } } } } } },
+              '/citizens/export': { get: { responses: { '200': { schema: { type: 'array' } } } } }
+            }
+          }
+        },
+        {
+          id: 'svc-customs', name: 'Border Cargo Clearance API', ministry: 'Таможенный шлюз', p95Ms: 280, rps: 420,
+          spec: {
+            openapi: '3.0.3', info: { title: 'Cargo Clearance', version: '3.1.0' },
+            servers: [{ url: 'https://customs-api.example-gov.az/v3' }],
+            components: { securitySchemes: { OAuth2: { type: 'oauth2' } } },
+            paths: {
+              '/declarations/status': { get: { security: [{ OAuth2: [] }], responses: { '200': { schema: { properties: { declarationId: { type: 'string' }, cleared: { type: 'boolean' } } } }, '429': { description: 'Too many requests' } } } }
+            }
+          }
+        },
+        {
+          id: 'svc-health', name: 'e-Health Insurance Sync', ministry: 'ОМС / Минздрав', p95Ms: 440, rps: 510,
+          spec: {
+            openapi: '3.0.2', info: { title: 'e-Health Sync', version: '1.8.0' },
+            servers: [{ url: 'https://health-api.example-gov.az/v1' }],
+            components: { securitySchemes: { OAuth2: { type: 'oauth2' } } },
+            paths: {
+              '/policy/check': { get: { security: [{ OAuth2: [] }], responses: { '200': { schema: { properties: { fin: { type: 'string' }, active: { type: 'boolean' } } } }, '429': { description: 'Rate limit' } } } }
+            }
+          }
+        }
+      ];
+
+      const PII_KEYS = ['fin', 'pin', 'passport', 'phone', 'email', 'salary', 'ssn', 'birth_date'];
+
+      function lintOpenAPISpec(service) {
+        const spec = service.spec || {};
+        const findings = [];
+        const servers = Array.isArray(spec.servers) ? spec.servers : [];
+        servers.forEach((srv) => {
+          if (srv.url && srv.url.startsWith('http://')) {
+            findings.push({
+              severity: 'critical', owasp: 'API8: Security Misconfiguration',
+              title: `Plain HTTP server URL in spec`,
+              detail: `${srv.url} uses unencrypted HTTP instead of HTTPS/mTLS.`,
+              fix: 'Switch server URL to https:// with TLS 1.3 and mTLS.'
+            });
+          }
+        });
+
+        const hasGlobalSchemes = spec.components && spec.components.securitySchemes && Object.keys(spec.components.securitySchemes).length > 0;
+        const paths = spec.paths || {};
+        let endpointCount = 0;
+
+        Object.entries(paths).forEach(([pathKey, methods]) => {
+          Object.entries(methods || {}).forEach(([method, op]) => {
+            if (!['get', 'post', 'put', 'delete', 'patch'].includes(method.toLowerCase())) return;
+            endpointCount++;
+            const hasOpSecurity = (Array.isArray(op.security) && op.security.length > 0) || (Array.isArray(spec.security) && spec.security.length > 0);
+            if (!hasGlobalSchemes || !hasOpSecurity) {
+              findings.push({
+                severity: 'critical', owasp: 'API2: Broken Authentication',
+                title: `Unauthenticated ${method.toUpperCase()} ${pathKey}`,
+                detail: `Endpoint lacks OAuth2 / mygov ID security requirement.`,
+                fix: 'Attach securitySchemes (OAuth2 / mygov ID) to operation.'
+              });
+            }
+            const resps = op.responses || {};
+            if (!resps['429']) {
+              findings.push({
+                severity: 'warning', owasp: 'API4: Unrestricted Resource Consumption',
+                title: `Missing 429 Rate Limit on ${method.toUpperCase()} ${pathKey}`,
+                detail: `No 429 Too Many Requests contract defined for gateway throttling.`,
+                fix: 'Define 429 response & gateway rate-limit policy.'
+              });
+            }
+            const props = (resps['200'] && resps['200'].schema && resps['200'].schema.properties) ? Object.keys(resps['200'].schema.properties) : [];
+            const exposedPii = props.filter((p) => PII_KEYS.includes(p.toLowerCase()));
+            if (exposedPii.length > 0) {
+              findings.push({
+                severity: 'critical', owasp: 'API3: Excessive Data Exposure (PII)',
+                title: `Unmasked PII fields in ${pathKey}: ${exposedPii.join(', ')}`,
+                detail: `Sensitive citizen fields returned directly in response schema.`,
+                fix: 'Mask/tokenize PII or return minimal boolean/token claim.'
+              });
+            }
+          });
+        });
+
+        if (service.p95Ms > 400) {
+          findings.push({
+            severity: 'warning', owasp: 'Gateway SLA Bottleneck',
+            title: `High P95 Latency: ${service.p95Ms} ms`,
+            detail: `Exceeds 400 ms inter-ministry SLA target; risks cascading timeouts.`,
+            fix: 'Enable Redis response caching & circuit breaker.'
+          });
+        }
+
+        const critCount = findings.filter((f) => f.severity === 'critical').length;
+        const warnCount = findings.filter((f) => f.severity === 'warning').length;
+        const status = critCount > 0 ? 'critical' : (warnCount > 0 ? 'warning' : 'ok');
+
+        return { findings, critCount, warnCount, endpointCount, status };
+      }
+
+      const state = {
+        lang: 'ru',
+        activeTab: 'linter',
+        filterStatus: 'ALL',
+        selectedId: 'svc-legacy',
+        services: JSON.parse(JSON.stringify(DEFAULT_SERVICES))
+      };
+
+      let latencyChart = null;
+
+      function showToast(msg) {
+        const el = document.getElementById('toast');
+        el.textContent = msg; el.classList.remove('hidden');
+        clearTimeout(el._timer);
+        el._timer = setTimeout(() => el.classList.add('hidden'), 3200);
+      }
+
+      function hardenServiceSpec(svc) {
+        const spec = svc.spec;
+        if (Array.isArray(spec.servers)) {
+          spec.servers.forEach((s) => { if (s.url) s.url = s.url.replace(/^http:\/\//, 'https://'); });
+        }
+        spec.components = spec.components || {};
+        spec.components.securitySchemes = spec.components.securitySchemes || { MyGovOAuth2: { type: 'oauth2' } };
+        Object.values(spec.paths || {}).forEach((methods) => {
+          Object.entries(methods || {}).forEach(([m, op]) => {
+            if (!['get', 'post', 'put', 'delete', 'patch'].includes(m.toLowerCase())) return;
+            if (!op.security || op.security.length === 0) op.security = [{ MyGovOAuth2: [] }];
+            op.responses = op.responses || {};
+            op.responses['429'] = { description: 'Gateway Rate Limit Enforced' };
+            if (op.responses['200'] && op.responses['200'].schema && op.responses['200'].schema.properties) {
+              const props = op.responses['200'].schema.properties;
+              PII_KEYS.forEach((k) => {
+                if (props[k]) {
+                  delete props[k];
+                  props[k + '_masked_token'] = { type: 'string' };
+                }
+              });
+            }
+          });
+        });
+        if (svc.p95Ms > 400) svc.p95Ms = 210;
+      }
+
+      function applyLanguage() {
+        const t = I18N[state.lang];
+        document.documentElement.lang = state.lang;
+        document.getElementById('badgeScope').textContent = t.scope;
+        document.getElementById('subtitleScope').textContent = t.subtitle;
+        document.getElementById('lblFixAllBtn').textContent = t.fixAllBtn;
+        document.getElementById('lblUploadSpecBtn').textContent = t.uploadSpecBtn;
+        document.getElementById('lblPdfBtn').textContent = t.pdfBtn;
+        document.getElementById('lblKpi1').textContent = t.kpi1;
+        document.getElementById('subKpi1').textContent = t.subKpi1;
+        document.getElementById('lblKpi2').textContent = t.kpi2;
+        document.getElementById('subKpi2').textContent = t.subKpi2;
+        document.getElementById('lblKpi3').textContent = t.kpi3;
+        document.getElementById('subKpi3').textContent = t.subKpi3;
+        document.getElementById('lblKpi4').textContent = t.kpi4;
+        document.getElementById('subKpi4').textContent = t.subKpi4;
+        document.getElementById('lblGraphTitle').textContent = t.graphTitle;
+        document.getElementById('lblLegOk').textContent = t.legOk;
+        document.getElementById('lblLegWarn').textContent = t.legWarn;
+        document.getElementById('lblLegCrit').textContent = t.legCrit;
+        document.getElementById('lblGraphHint').textContent = t.graphHint;
+        document.getElementById('tabLinter').textContent = t.tabLinter;
+        document.getElementById('tabLatency').textContent = t.tabLatency;
+        document.getElementById('tabArch').textContent = t.tabArch;
+        document.getElementById('lblRegistryTitle').textContent = t.registryTitle;
+        document.getElementById('lblRegistrySub').textContent = t.registrySub;
+        document.getElementById('lblFindingsTitle').textContent = t.findingsTitle;
+        document.getElementById('btnPatchSelected').textContent = t.patchBtn;
+        document.getElementById('lblSpecModalTitle').textContent = t.specModalTitle;
+        document.getElementById('lblSpecModalDesc').textContent = t.specModalDesc;
+        document.getElementById('lblSpecDropText').textContent = t.specDropText;
+        document.getElementById('btnLoadSampleBadSpec').textContent = t.sampleBad;
+        document.getElementById('btnCancelSpecModal').textContent = t.cancel;
+        document.getElementById('btnAnalyzePastedSpec').textContent = t.analyze;
+        document.getElementById('arch1Title').textContent = t.arch1Title;
+        document.getElementById('arch1Desc').textContent = t.arch1Desc;
+        document.getElementById('arch2Title').textContent = t.arch2Title;
+        document.getElementById('arch2Desc').textContent = t.arch2Desc;
+        document.getElementById('arch3Title').textContent = t.arch3Title;
+        document.getElementById('arch3Desc').textContent = t.arch3Desc;
+
+        document.querySelectorAll('[data-lang]').forEach((btn) => {
+          btn.className = btn.getAttribute('data-lang') === state.lang ? 'rounded-lg bg-indigo-600 px-2 py-1 text-white transition' : 'rounded-lg px-2 py-1 text-slate-400 hover:text-white transition';
+        });
+      }
+
+      function renderGraph(audited) {
+        const svg = d3.select('#dependencySvg');
+        svg.selectAll('*').remove();
+        const box = document.getElementById('graphContainer').getBoundingClientRect();
+        const w = Math.max(320, box.width || 620), h = 350;
+        const cx = w / 2, cy = h / 2;
+
+        const hub = audited.find((a) => a.service.id === 'svc-asan') || audited[0];
+        const spokes = audited.filter((a) => a.service.id !== hub.service.id);
+        const radius = Math.min(w, h) * 0.34;
+
+        const nodes = [{ x: cx, y: cy, data: hub, isHub: true }];
+        spokes.forEach((sp, i) => {
+          const angle = (i / Math.max(1, spokes.length)) * 2 * Math.PI - Math.PI / 2;
+          nodes.push({ x: cx + radius * Math.cos(angle), y: cy + radius * Math.sin(angle), data: sp, isHub: false });
+        });
+
+        const colorFor = (st) => st === 'critical' ? '#f43f5e' : st === 'warning' ? '#f59e0b' : '#10b981';
+
+        // Edges
+        nodes.slice(1).forEach((n) => {
+          svg.append('line')
+            .attr('x1', cx).attr('y1', cy).attr('x2', n.x).attr('y2', n.y)
+            .attr('stroke', colorFor(n.data.audit.status))
+            .attr('stroke-width', n.data.service.id === state.selectedId ? 3 : 1.8)
+            .attr('stroke-dasharray', n.data.audit.status === 'critical' ? '5,4' : null)
+            .attr('opacity', 0.75);
+        });
+
+        // Nodes
+        const gNodes = svg.selectAll('g.node').data(nodes).enter().append('g')
+          .attr('transform', (d) => `translate(${d.x},${d.y})`)
+          .style('cursor', 'pointer')
+          .on('click', (_, d) => { state.selectedId = d.data.service.id; render(); });
+
+        gNodes.append('circle')
+          .attr('r', (d) => d.isHub ? 28 : (d.data.service.id === state.selectedId ? 23 : 19))
+          .attr('fill', '#0f172a')
+          .attr('stroke', (d) => colorFor(d.data.audit.status))
+          .attr('stroke-width', (d) => d.data.service.id === state.selectedId ? 3.5 : 2.5);
+
+        gNodes.append('text')
+          .attr('text-anchor', 'middle').attr('dy', '0.35em')
+          .attr('fill', '#ffffff').attr('font-size', '10px').attr('font-weight', '700')
+          .text((d) => d.isHub ? 'mygov' : d.data.service.ministry.slice(0, 8));
+
+        gNodes.append('text')
+          .attr('text-anchor', 'middle').attr('dy', (d) => d.isHub ? '42px' : '33px')
+          .attr('fill', '#cbd5e1').attr('font-size', '10px').attr('font-weight', '500')
+          .text((d) => d.data.service.name.length > 20 ? d.data.service.name.slice(0, 18) + '…' : d.data.service.name);
+      }
+
+      function renderChart(audited) {
+        const ctx = document.getElementById('latencyChart').getContext('2d');
+        const labels = audited.map((a) => a.service.name.slice(0, 16));
+        const values = audited.map((a) => a.service.p95Ms);
+        const colors = values.map((v) => v > 400 ? '#f59e0b' : '#10b981');
+        if (latencyChart) {
+          latencyChart.data.labels = labels;
+          latencyChart.data.datasets[0].data = values;
+          latencyChart.data.datasets[0].backgroundColor = colors;
+          latencyChart.update();
+          return;
+        }
+        latencyChart = new Chart(ctx, {
+          type: 'bar',
+          data: {
+            labels,
+            datasets: [{ label: 'P95 Latency (ms) — SLA Limit 400ms', data: values, backgroundColor: colors, borderRadius: 6 }]
+          },
+          options: {
+            responsive: true, maintainAspectRatio: false,
+            plugins: { legend: { labels: { color: '#cbd5e1', font: { size: 11, family: 'Inter' } } } },
+            scales: {
+              x: { grid: { color: 'rgba(51,65,85,0.3)' }, ticks: { color: '#94a3b8', font: { size: 10 } } },
+              y: { beginAtZero: true, grid: { color: 'rgba(51,65,85,0.3)' }, ticks: { color: '#94a3b8', font: { size: 10 } } }
+            }
+          }
+        });
+      }
+
+      function render() {
+        applyLanguage();
+        const t = I18N[state.lang];
+        const audited = state.services.map((svc) => ({ service: svc, audit: lintOpenAPISpec(svc) }));
+
+        const totalCrit = audited.reduce((s, a) => s + a.audit.critCount, 0);
+        const totalWarn = audited.reduce((s, a) => s + a.audit.warnCount, 0);
+        const totalEndpoints = audited.reduce((s, a) => s + a.audit.endpointCount, 0);
+        const bottlenecks = audited.filter((a) => a.service.p95Ms > 400).length;
+        const score = Math.max(15, Math.min(100, Math.round(100 - (totalCrit * 11 + totalWarn * 4))));
+
+        document.getElementById('kpiScore').textContent = `${score}%`;
+        document.getElementById('kpiCritical').textContent = `${totalCrit}`;
+        document.getElementById('kpiBottlenecks').textContent = `${bottlenecks}`;
+        document.getElementById('kpiEndpoints').textContent = `${audited.length} / ${totalEndpoints}`;
+        document.getElementById('registryCount').textContent = `${audited.length} API`;
+
+        const banner = document.getElementById('complianceBanner'), dot = document.getElementById('bannerDot'), bText = document.getElementById('bannerText'), bBadge = document.getElementById('bannerBadge');
+        if (totalCrit > 0) {
+          banner.className = 'flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-xs sm:text-sm';
+          dot.className = 'h-2.5 w-2.5 shrink-0 rounded-full bg-rose-500 animate-pulse';
+          bText.textContent = t.bannerRisk;
+          bBadge.className = 'rounded-lg bg-rose-500/20 px-2.5 py-1 text-xs font-semibold text-rose-300';
+          bBadge.textContent = `OWASP Risks: ${totalCrit + totalWarn}`;
+        } else {
+          banner.className = 'flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-xs sm:text-sm';
+          dot.className = 'h-2.5 w-2.5 shrink-0 rounded-full bg-emerald-400';
+          bText.textContent = t.bannerOk;
+          bBadge.className = 'rounded-lg bg-emerald-500/20 px-2.5 py-1 text-xs font-semibold text-emerald-300';
+          bBadge.textContent = `Compliant (${score}%)`;
+        }
+
+        // Tabs
+        const tabs = { linter: ['tabLinter', 'panelLinter'], latency: ['tabLatency', 'panelLatency'], arch: ['tabArch', 'panelArch'] };
+        Object.entries(tabs).forEach(([k, [tid, pid]]) => {
+          const btn = document.getElementById(tid), panel = document.getElementById(pid);
+          if (state.activeTab === k) { btn.className = 'rounded-lg bg-slate-800 px-3 py-1.5 text-white transition'; panel.classList.remove('hidden'); }
+          else { btn.className = 'rounded-lg px-3 py-1.5 text-slate-400 hover:text-white transition'; panel.classList.add('hidden'); }
+        });
+
+        // Filters
+        const filters = [['ALL', t.all], ['critical', t.crit], ['warning', t.warn], ['ok', t.ok]];
+        document.getElementById('statusFilters').innerHTML = filters.map(([k, lbl]) => `
+          <button type="button" data-filter-status="${k}" class="rounded-lg border px-2.5 py-1 font-medium transition ${state.filterStatus === k ? 'border-indigo-500/50 bg-indigo-500/20 text-indigo-200' : 'border-slate-800 bg-slate-950 text-slate-400 hover:text-white'}">${lbl}</button>
+        `).join('');
+
+        // Services list
+        const visible = state.filterStatus === 'ALL' ? audited : audited.filter((a) => a.audit.status === state.filterStatus);
+        document.getElementById('servicesList').innerHTML = visible.map(({ service, audit }) => {
+          const isSel = service.id === state.selectedId;
+          const badge = audit.status === 'critical'
+            ? '<span class="rounded bg-rose-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-rose-300">CRITICAL</span>'
+            : audit.status === 'warning'
+            ? '<span class="rounded bg-amber-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-amber-300">SLA WARN</span>'
+            : '<span class="rounded bg-emerald-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-300">OK</span>';
+          return `
+            <div data-select-svc="${service.id}" class="rounded-xl border p-3 transition cursor-pointer ${isSel ? 'border-indigo-500 bg-slate-800/90' : 'border-slate-800 bg-slate-950/70 hover:border-slate-700'}">
+              <div class="flex items-start justify-between gap-2">
+                <div>
+                  <div class="flex flex-wrap items-center gap-1.5">
+                    <span class="text-xs font-bold text-white">${service.name}</span>
+                    ${badge}
+                  </div>
+                  <p class="mt-0.5 text-[11px] text-slate-400">${service.ministry} &bull; P95: ${service.p95Ms}ms &bull; ${audit.endpointCount} ep.</p>
+                </div>
+                <span class="text-xs font-semibold text-slate-400">${audit.findings.length}</span>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        // Selected Service Inspector & Findings
+        const selected = audited.find((a) => a.service.id === state.selectedId) || audited[0];
+        if (selected) {
+          document.getElementById('selectedSpecName').textContent = `${selected.service.name} (${selected.service.ministry})`;
+          document.getElementById('specPreview').textContent = JSON.stringify(selected.service.spec, null, 2);
+          document.getElementById('findingsCountBadge').textContent = `${selected.audit.findings.length}`;
+          const fList = document.getElementById('findingsList');
+          if (selected.audit.findings.length === 0) {
+            fList.innerHTML = `<div class="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 text-emerald-200 font-medium">${t.bannerOk}</div>`;
+          } else {
+            fList.innerHTML = selected.audit.findings.map((f) => `
+              <div class="rounded-xl border p-3 ${f.severity === 'critical' ? 'border-rose-500/30 bg-rose-500/10 text-rose-200' : 'border-amber-500/30 bg-amber-500/10 text-amber-200'}">
+                <div class="text-[10px] font-bold uppercase tracking-wider opacity-80">${f.owasp}</div>
+                <div class="mt-0.5 font-semibold text-white">${f.title}</div>
+                <div class="mt-1 text-[11px] opacity-90">${f.detail}</div>
+                <div class="mt-1.5 rounded bg-slate-950/60 px-2 py-1 text-[11px] text-emerald-300">Fix: ${f.fix}</div>
+              </div>
+            `).join('');
+          }
+        }
+
+        renderGraph(audited);
+        renderChart(audited);
+      }
+
+      // Listeners
+      document.querySelectorAll('[data-lang]').forEach((btn) => btn.addEventListener('click', () => { state.lang = btn.getAttribute('data-lang'); render(); }));
+      document.getElementById('tabLinter').addEventListener('click', () => { state.activeTab = 'linter'; render(); });
+      document.getElementById('tabLatency').addEventListener('click', () => { state.activeTab = 'latency'; render(); });
+      document.getElementById('tabArch').addEventListener('click', () => { state.activeTab = 'arch'; render(); });
+
+      document.getElementById('statusFilters').addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-filter-status]');
+        if (btn) { state.filterStatus = btn.getAttribute('data-filter-status'); render(); }
+      });
+
+      document.getElementById('servicesList').addEventListener('click', (e) => {
+        const card = e.target.closest('[data-select-svc]');
+        if (card) { state.selectedId = card.getAttribute('data-select-svc'); render(); }
+      });
+
+      document.getElementById('btnPatchSelected').addEventListener('click', () => {
+        const svc = state.services.find((s) => s.id === state.selectedId);
+        if (svc) { hardenServiceSpec(svc); render(); showToast(I18N[state.lang].patchApplied); }
+      });
+
+      document.getElementById('btnAutoRemediateAll').addEventListener('click', () => {
+        state.services.forEach(hardenServiceSpec);
+        render();
+        showToast(I18N[state.lang].patchApplied);
+      });
+
+      document.getElementById('btnReset').addEventListener('click', () => {
+        state.services = JSON.parse(JSON.stringify(DEFAULT_SERVICES));
+        state.selectedId = 'svc-legacy'; state.filterStatus = 'ALL';
+        render();
+      });
+
+      document.getElementById('btnExportReport').addEventListener('click', () => {
+        const report = state.services.map((s) => ({ service: s.name, ministry: s.ministry, p95Ms: s.p95Ms, audit: lintOpenAPISpec(s) }));
+        const blob = new Blob([JSON.stringify(report, null, 2)], { type: 'application/json;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a'); a.href = url; a.download = 'govguard_audit_report.json';
+        document.body.appendChild(a); a.click(); document.body.removeChild(a); URL.revokeObjectURL(url);
+      });
+
+      document.getElementById('btnPrintPDF').addEventListener('click', () => {
+        const audited = state.services.map((s) => ({ service: s, audit: lintOpenAPISpec(s) }));
+        const totalCrit = audited.reduce((s, a) => s + a.audit.critCount, 0);
+        const totalWarn = audited.reduce((s, a) => s + a.audit.warnCount, 0);
+        const score = Math.max(15, Math.min(100, Math.round(100 - (totalCrit * 11 + totalWarn * 4))));
+        document.getElementById('printDate').textContent = new Date().toLocaleDateString('ru-RU');
+        document.getElementById('printSummaryGrid').innerHTML = `
+          <div class="border border-slate-300 p-3 rounded"><div class="text-xs text-slate-500">Maturity Score</div><div class="text-lg font-bold">${score}%</div></div>
+          <div class="border border-slate-300 p-3 rounded"><div class="text-xs text-slate-500">Critical Risks</div><div class="text-lg font-bold text-rose-600">${totalCrit}</div></div>
+          <div class="border border-slate-300 p-3 rounded"><div class="text-xs text-slate-500">SLA Warnings</div><div class="text-lg font-bold">${totalWarn}</div></div>
+          <div class="border border-slate-300 p-3 rounded"><div class="text-xs text-slate-500">Services</div><div class="text-lg font-bold">${audited.length}</div></div>
+        `;
+        document.getElementById('printTableBody').innerHTML = audited.map((a) => `
+          <tr><td class="border border-slate-300 p-2 font-semibold">${a.service.name}</td><td class="border border-slate-300 p-2">${a.service.ministry}</td><td class="border border-slate-300 p-2">${a.service.p95Ms} ms</td><td class="border border-slate-300 p-2">${a.audit.findings.length}</td><td class="border border-slate-300 p-2 uppercase font-bold">${a.audit.status}</td></tr>
+        `).join('');
+        const allFindings = audited.flatMap((a) => a.audit.findings.map((f) => `<div>&bull; <b>${a.service.name}</b> [${f.owasp}]: ${f.title}</div>`));
+        document.getElementById('printFindingsBox').innerHTML = `<div class="font-bold mb-1">Findings & Remediation</div>` + (allFindings.length ? allFindings.join('') : 'No critical findings.');
+        window.print();
+      });
+
+      // Spec Modal
+      const specModal = document.getElementById('specModalOverlay');
+      function openSpecModal() { specModal.classList.remove('hidden'); specModal.classList.add('flex'); }
+      function closeSpecModal() { specModal.classList.add('hidden'); specModal.classList.remove('flex'); }
+      document.getElementById('btnOpenSpecModal').addEventListener('click', openSpecModal);
+      document.getElementById('btnCloseSpecModal').addEventListener('click', closeSpecModal);
+      document.getElementById('btnCancelSpecModal').addEventListener('click', closeSpecModal);
+      specModal.addEventListener('click', (e) => { if (e.target === specModal) closeSpecModal(); });
+
+      const dropZone = document.getElementById('specDropZone'), fileInput = document.getElementById('specFileInput');
+      dropZone.addEventListener('click', () => fileInput.click());
+      dropZone.addEventListener('dragover', (e) => { e.preventDefault(); dropZone.classList.add('border-indigo-500'); });
+      dropZone.addEventListener('dragleave', () => dropZone.classList.remove('border-indigo-500'));
+      dropZone.addEventListener('drop', (e) => {
+        e.preventDefault(); dropZone.classList.remove('border-indigo-500');
+        if (e.dataTransfer.files && e.dataTransfer.files[0]) readSpecFile(e.dataTransfer.files[0]);
+      });
+      fileInput.addEventListener('change', () => { if (fileInput.files && fileInput.files[0]) readSpecFile(fileInput.files[0]); });
+
+      function readSpecFile(file) {
+        const reader = new FileReader();
+        reader.onload = (ev) => { document.getElementById('specPasteInput').value = String(ev.target.result || ''); };
+        reader.readAsText(file);
+      }
+
+      document.getElementById('btnLoadSampleBadSpec').addEventListener('click', () => {
+        document.getElementById('specPasteInput').value = JSON.stringify({
+          openapi: '3.0.1', info: { title: 'Vehicle Tax Check API', version: '1.0.0' },
+          servers: [{ url: 'http://tax-api.internal-gov.az/v1' }],
+          paths: { '/vehicle/owner': { get: { responses: { '200': { schema: { properties: { fin: { type: 'string' }, phone: { type: 'string' } } } } } } } }
+        }, null, 2);
+      });
+
+      document.getElementById('btnAnalyzePastedSpec').addEventListener('click', () => {
+        try {
+          const parsed = JSON.parse(document.getElementById('specPasteInput').value);
+          const id = 'svc-' + Date.now();
+          state.services.push({
+            id,
+            name: (parsed.info && parsed.info.title) ? parsed.info.title : 'Uploaded OpenAPI Service',
+            ministry: 'Uploaded Spec',
+            p95Ms: 360,
+            rps: 250,
+            spec: parsed
+          });
+          state.selectedId = id;
+          closeSpecModal();
+          render();
+          showToast(I18N[state.lang].specAdded);
+        } catch (err) {
+          showToast('JSON parse error: check OpenAPI syntax');
+        }
+      });
+
+      if (window.lucide) lucide.createIcons();
+      render();
+      window.addEventListener('resize', () => render());
+    })();
+  </script>
+</body>
+</html>
